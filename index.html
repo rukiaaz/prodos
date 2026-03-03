@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProdOS — IT Productivity Suite</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080808;--fg:#e8e8e4;--dim:#4a4a4a;--border:#1e1e1e;--border2:#2a2a2a;
+  --green:#3ddc84;--red:#ff6b6b;--yellow:#ffd93d;--blue:#6bceff;--purple:#c084fc;--orange:#fb923c;
+  --font:'Space Mono',monospace;--ease:cubic-bezier(.16,1,.3,1);--back:cubic-bezier(.34,1.56,.64,1)
+}
+html,body{width:100%;min-height:100%;background:var(--bg);color:var(--fg);font-family:var(--font);overflow-x:hidden;cursor:none}
+#cur{position:fixed;width:7px;height:7px;background:var(--fg);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);mix-blend-mode:difference;transition:width .2s,height .2s}
+#cur.h{width:14px;height:14px}
+#cur-ring{position:fixed;width:30px;height:30px;border:1px solid rgba(232,232,228,.4);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:width .35s var(--back),height .35s var(--back)}
+#cur-ring.h{width:56px;height:56px;opacity:.3}
+.rip{position:fixed;border-radius:50%;background:rgba(232,232,228,.08);pointer-events:none;z-index:9997;transform:translate(-50%,-50%) scale(0);animation:rip .6s var(--ease) forwards}
+@keyframes rip{to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+#fog{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#app{position:relative;z-index:1;min-height:100vh;padding-bottom:80px}
+
+header{padding:36px 60px 24px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border)}
+.logo{font-size:14px;font-weight:700;letter-spacing:-.01em}
+.logo span{color:var(--dim);font-weight:400;font-size:12px}
+.tagline{font-size:9px;letter-spacing:.2em;color:var(--dim);text-transform:uppercase}
+
+.hero{padding:44px 60px 36px;border-bottom:1px solid var(--border)}
+.hero h1{font-size:clamp(28px,4.5vw,64px);font-weight:700;letter-spacing:-.03em;line-height:.92;margin-bottom:14px}
+.hero h1 .ln{overflow:hidden;display:block}
+.hero h1 .ln span{display:block;animation:su .9s var(--ease) both}
+.hero h1 .ln:nth-child(1) span{animation-delay:.1s}
+.hero h1 .ln:nth-child(2) span{animation-delay:.22s}
+.hero p{font-size:11px;color:var(--dim);line-height:2;max-width:480px;margin-top:12px}
+@keyframes su{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:translateY(0)}}
+
+.nav{display:flex;border-bottom:1px solid var(--border);padding:0 60px;overflow-x:auto}
+.nav-btn{background:none;border:none;border-bottom:2px solid transparent;color:var(--dim);font-family:var(--font);font-size:10px;letter-spacing:.16em;text-transform:uppercase;padding:16px 20px;cursor:none;transition:color .3s,border-color .3s;white-space:nowrap}
+.nav-btn:hover{color:var(--fg)}
+.nav-btn.active{color:var(--fg);border-bottom-color:var(--fg)}
+
+.panel{display:none;padding:44px 60px;animation:fadeUp .4s var(--ease)}
+.panel.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.label{font-size:9px;letter-spacing:.22em;color:var(--dim);text-transform:uppercase;margin-bottom:14px;display:block}
+
+.btn{background:none;border:1px solid var(--border);color:var(--fg);font-family:var(--font);font-size:10px;letter-spacing:.1em;padding:8px 16px;cursor:none;transition:border-color .3s,color .3s,background .3s;text-transform:uppercase}
+.btn:hover{border-color:rgba(232,232,228,.5)}
+.btn.green{border-color:var(--green);color:var(--green)}.btn.green:hover{background:rgba(61,220,132,.06)}
+.btn.red{border-color:var(--red);color:var(--red)}.btn.red:hover{background:rgba(255,107,107,.06)}
+.btn.blue{border-color:var(--blue);color:var(--blue)}.btn.blue:hover{background:rgba(107,206,255,.06)}
+.btn.yellow{border-color:var(--yellow);color:var(--yellow)}.btn.yellow:hover{background:rgba(255,217,61,.06)}
+.btn.purple{border-color:var(--purple);color:var(--purple)}
+
+input,select,textarea{background:rgba(255,255,255,.03);border:1px solid var(--border2);color:var(--fg);font-family:var(--font);font-size:11px;padding:9px 12px;outline:none;transition:border-color .25s;cursor:none;letter-spacing:.02em;width:100%}
+input:focus,select:focus,textarea:focus{border-color:rgba(232,232,228,.35);background:rgba(255,255,255,.05)}
+select option{background:#111}
+textarea{resize:vertical;line-height:1.8}
+
+/* ═══ SCHEDULE ═══ */
+.sched-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:24px;align-items:center}
+.sched-grid{display:grid;grid-template-columns:64px repeat(5,1fr);border:1px solid var(--border);overflow:hidden}
+.sched-hdr{background:rgba(255,255,255,.02);padding:10px 8px;text-align:center;font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);border-right:1px solid var(--border);border-bottom:1px solid var(--border)}
+.sched-hdr:last-child{border-right:none}
+.sched-time{padding:6px 8px;font-size:9px;color:var(--dim);border-right:1px solid var(--border);border-bottom:1px solid var(--border);text-align:right;letter-spacing:.04em}
+.sched-cell{border-right:1px solid var(--border);border-bottom:1px solid var(--border);min-height:44px;position:relative;cursor:none;transition:background .2s}
+.sched-cell:hover{background:rgba(255,255,255,.02)}
+.sched-cell:last-child{border-right:none}
+.sched-block{position:absolute;inset:2px;padding:5px 7px;font-size:9px;line-height:1.5;overflow:hidden;cursor:none;animation:nodeIn .3s var(--back)}
+@keyframes nodeIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+.sched-block .sb-name{font-weight:700;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sched-block .sb-room{color:rgba(232,232,228,.5);font-size:9px}
+.sched-block .sb-del{position:absolute;top:3px;right:4px;background:none;border:none;color:rgba(232,232,228,.4);font-size:12px;cursor:none;line-height:1;padding:1px 3px;transition:color .2s}
+.sched-block .sb-del:hover{color:var(--red)}
+.add-class-form{border:1px solid var(--border);padding:20px;margin-top:20px;display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:10px;align-items:end}
+@media(max-width:900px){.add-class-form{grid-template-columns:1fr 1fr}.sched-grid{grid-template-columns:50px repeat(5,1fr)}}
+.color-opts{display:flex;gap:6px;margin-top:8px}
+.color-opt{width:20px;height:20px;border:2px solid transparent;cursor:none;transition:transform .2s,border-color .2s;border-radius:2px}
+.color-opt.selected{border-color:var(--fg);transform:scale(1.2)}
+.sched-legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:16px}
+.leg-item{display:flex;align-items:center;gap:6px;font-size:9px;color:var(--dim)}
+.leg-dot{width:10px;height:10px;border-radius:1px}
+
+/* ═══ KANBAN ═══ */
+.kanban-toolbar{display:flex;gap:10px;margin-bottom:24px;align-items:center;flex-wrap:wrap}
+.kanban-board{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;align-items:start}
+@media(max-width:1000px){.kanban-board{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.kanban-board{grid-template-columns:1fr}}
+.kanban-col{border:1px solid var(--border);background:rgba(255,255,255,.01)}
+.kanban-col-hdr{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.kanban-col-title{font-size:10px;letter-spacing:.16em;text-transform:uppercase}
+.kanban-col-count{font-size:10px;color:var(--dim);background:rgba(255,255,255,.05);padding:2px 8px;border:1px solid var(--border)}
+.kanban-cards{padding:10px;min-height:120px;display:grid;gap:8px}
+.kanban-card{border:1px solid var(--border);padding:14px;cursor:none;transition:border-color .25s,background .25s;animation:nodeIn .3s var(--back)}
+.kanban-card:hover{border-color:rgba(232,232,228,.25);background:rgba(255,255,255,.025)}
+.kc-title{font-size:11px;font-weight:700;margin-bottom:8px;line-height:1.4}
+.kc-desc{font-size:10px;color:var(--dim);line-height:1.7;margin-bottom:10px}
+.kc-meta{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.kc-tag{font-size:9px;padding:3px 8px;border:1px solid;letter-spacing:.08em}
+.kc-due{font-size:9px;color:var(--dim);letter-spacing:.04em}
+.kc-actions{display:flex;gap:4px;margin-top:10px}
+.kc-move{background:none;border:1px solid var(--border2);color:var(--dim);font-family:var(--font);font-size:9px;padding:3px 8px;cursor:none;transition:all .2s;letter-spacing:.06em}
+.kc-move:hover{border-color:var(--fg);color:var(--fg)}
+.kc-del{background:none;border:1px solid var(--border2);color:var(--dim);font-family:var(--font);font-size:9px;padding:3px 8px;cursor:none;transition:all .2s}
+.kc-del:hover{border-color:var(--red);color:var(--red)}
+.add-card-form{border:1px solid var(--border);padding:20px;margin-top:16px;display:grid;gap:10px}
+.add-card-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+@media(max-width:700px){.add-card-row{grid-template-columns:1fr}}
+
+/* Column accent colors */
+.kanban-col[data-col="backlog"] .kanban-col-title{color:var(--dim)}
+.kanban-col[data-col="todo"] .kanban-col-title{color:var(--blue)}
+.kanban-col[data-col="inprogress"] .kanban-col-title{color:var(--yellow)}
+.kanban-col[data-col="done"] .kanban-col-title{color:var(--green)}
+.kc-tag.backlog{border-color:var(--dim);color:var(--dim)}
+.kc-tag.frontend{border-color:var(--blue);color:var(--blue)}
+.kc-tag.backend{border-color:var(--purple);color:var(--purple)}
+.kc-tag.design{border-color:var(--orange);color:var(--orange)}
+.kc-tag.research{border-color:var(--yellow);color:var(--yellow)}
+.kc-tag.bug{border-color:var(--red);color:var(--red)}
+.kc-tag.devops{border-color:var(--green);color:var(--green)}
+
+/* ═══ RESUME ═══ */
+.resume-layout{display:grid;grid-template-columns:1fr 380px;gap:32px;align-items:start}
+@media(max-width:1000px){.resume-layout{grid-template-columns:1fr}}
+.resume-form{display:grid;gap:20px}
+.form-section{border:1px solid var(--border);padding:18px}
+.form-section-title{font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim);margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.form-row.three{grid-template-columns:1fr 1fr 1fr}
+.form-row.one{grid-template-columns:1fr}
+@media(max-width:700px){.form-row,.form-row.three{grid-template-columns:1fr}}
+.form-field{margin-bottom:10px}
+.field-label{font-size:9px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase;margin-bottom:5px;display:block}
+.exp-item,.edu-item,.skill-item{border:1px solid var(--border2);padding:14px;margin-bottom:8px;position:relative;animation:nodeIn .3s var(--back)}
+.item-del{position:absolute;top:10px;right:10px;background:none;border:none;color:var(--dim);font-family:var(--font);font-size:14px;cursor:none;transition:color .2s;padding:0 4px}
+.item-del:hover{color:var(--red)}
+.resume-preview{border:1px solid var(--border);background:#fff;color:#111;font-family:Georgia,serif;padding:40px;min-height:700px;font-size:11px;line-height:1.6;position:sticky;top:20px}
+.rv-name{font-size:22px;font-weight:700;letter-spacing:-.02em;color:#111;margin-bottom:4px;font-family:'Space Mono',monospace}
+.rv-contact{font-size:9px;color:#555;letter-spacing:.04em;margin-bottom:16px;font-family:'Space Mono',monospace}
+.rv-section{margin-bottom:16px}
+.rv-section-title{font-size:10px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#111;border-bottom:1.5px solid #111;padding-bottom:4px;margin-bottom:10px;font-family:'Space Mono',monospace}
+.rv-item{margin-bottom:10px}
+.rv-item-hdr{display:flex;justify-content:space-between;align-items:baseline}
+.rv-item-title{font-size:11px;font-weight:700;color:#111}
+.rv-item-date{font-size:9px;color:#777;font-family:'Space Mono',monospace}
+.rv-item-sub{font-size:10px;color:#555;margin-bottom:4px}
+.rv-item-desc{font-size:10px;color:#333;line-height:1.7}
+.rv-skills{display:flex;flex-wrap:wrap;gap:6px}
+.rv-skill{font-size:9px;border:1px solid #ccc;padding:2px 8px;color:#333;font-family:'Space Mono',monospace}
+.rv-objective{font-size:10px;color:#333;line-height:1.8;font-style:italic}
+.resume-actions{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+
+/* ═══ LAB REPORT ═══ */
+.lab-layout{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start}
+@media(max-width:900px){.lab-layout{grid-template-columns:1fr}}
+.lab-form{display:grid;gap:14px}
+.lab-section{border:1px solid var(--border);padding:16px}
+.lab-section-title{font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.lab-preview{border:1px solid var(--border);background:#fff;color:#111;font-family:Georgia,serif;padding:40px;min-height:800px;font-size:11px;line-height:1.8;position:sticky;top:20px}
+.lp-title{font-size:16px;font-weight:700;text-align:center;margin-bottom:4px;font-family:'Space Mono',monospace;letter-spacing:-.01em}
+.lp-subtitle{font-size:10px;text-align:center;color:#555;margin-bottom:20px;font-family:'Space Mono',monospace}
+.lp-section{margin-bottom:18px}
+.lp-section-title{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#111;border-left:3px solid #111;padding-left:8px;margin-bottom:8px;font-family:'Space Mono',monospace}
+.lp-text{font-size:10px;color:#222;line-height:1.9;white-space:pre-wrap}
+.lp-table{width:100%;border-collapse:collapse;font-size:10px;margin-top:8px}
+.lp-table th{border:1px solid #ccc;padding:5px 8px;background:#f5f5f5;font-family:'Space Mono',monospace;font-size:9px;text-align:left}
+.lp-table td{border:1px solid #ccc;padding:5px 8px}
+.lp-info-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:9px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid #ccc}
+.lp-info-row{display:flex;gap:8px}
+.lp-info-label{color:#777;min-width:70px;font-family:'Space Mono',monospace}
+.table-data-area{width:100%;font-family:var(--font);font-size:11px;padding:10px;background:rgba(255,255,255,.03);border:1px solid var(--border2);color:var(--fg);resize:vertical;min-height:80px;outline:none}
+.table-data-area:focus{border-color:rgba(232,232,228,.35)}
+.lab-actions{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border)}
+@media(max-width:768px){header,.hero,.panel{padding-left:24px;padding-right:24px}.nav{padding:0 24px}}
+
+/* ── Print styles ── */
+@media print{
+  #fog,#cur,#cur-ring,header,.hero,.nav,#app>*:not(.panel.active){display:none!important}
+  body,html{background:#fff!important;cursor:auto!important}
+  .panel{padding:0!important;display:block!important}
+  .resume-layout,.lab-layout{grid-template-columns:1fr!important}
+  .resume-form,.lab-form,.resume-actions,.lab-actions,.lab-toolbar{display:none!important}
+  .resume-preview,.lab-preview{border:none!important;padding:20px!important;position:static!important;box-shadow:none!important}
+}
+</style>
+</head>
+<body>
+<canvas id="fog"></canvas>
+<div id="cur"></div>
+<div id="cur-ring"></div>
+<div id="app">
+
+<header>
+  <div class="logo">ProdOS <span>/ IT Productivity Suite</span></div>
+  <div class="tagline">Schedule · Plan · Build · Report</div>
+</header>
+
+<div class="hero">
+  <h1>
+    <span class="ln"><span>Build Your</span></span>
+    <span class="ln"><span>IT Career.</span></span>
+  </h1>
+  <p>Class schedule, project roadmap, resume builder, and lab report generator — your complete productivity workspace designed for IT students.</p>
+</div>
+
+<nav class="nav">
+  <button class="nav-btn active" data-panel="schedule">01 Class Schedule</button>
+  <button class="nav-btn" data-panel="kanban">02 Project Roadmap</button>
+  <button class="nav-btn" data-panel="resume">03 Resume Builder</button>
+  <button class="nav-btn" data-panel="lab">04 Lab Report</button>
+</nav>
+
+<!-- ═══════════════ CLASS SCHEDULE ═══════════════ -->
+<div class="panel active" id="panel-schedule">
+  <div class="sched-toolbar">
+    <span class="label" style="margin:0">Semester Timetable</span>
+    <button class="btn red" onclick="clearSchedule()">Clear All</button>
+    <button class="btn blue" onclick="loadSample()">Load Sample</button>
+  </div>
+
+  <div class="sched-grid" id="sched-grid">
+    <div class="sched-hdr"></div>
+    <div class="sched-hdr">Monday</div>
+    <div class="sched-hdr">Tuesday</div>
+    <div class="sched-hdr">Wednesday</div>
+    <div class="sched-hdr">Thursday</div>
+    <div class="sched-hdr">Friday</div>
+  </div>
+
+  <div class="add-class-form">
+    <div>
+      <div class="field-label">Subject Name</div>
+      <input type="text" id="sc-name" placeholder="e.g. Network Fundamentals">
+    </div>
+    <div>
+      <div class="field-label">Room / Location</div>
+      <input type="text" id="sc-room" placeholder="e.g. Lab 301">
+    </div>
+    <div>
+      <div class="field-label">Time Slot</div>
+      <select id="sc-time"></select>
+    </div>
+    <div>
+      <div class="field-label">Day</div>
+      <select id="sc-day">
+        <option value="0">Monday</option>
+        <option value="1">Tuesday</option>
+        <option value="2">Wednesday</option>
+        <option value="3">Thursday</option>
+        <option value="4">Friday</option>
+      </select>
+    </div>
+    <div>
+      <div class="field-label">Color</div>
+      <div class="color-opts" id="color-opts">
+        <div class="color-opt selected" data-color="#6bceff" style="background:#6bceff"></div>
+        <div class="color-opt" data-color="#3ddc84" style="background:#3ddc84"></div>
+        <div class="color-opt" data-color="#ffd93d" style="background:#ffd93d"></div>
+        <div class="color-opt" data-color="#fb923c" style="background:#fb923c"></div>
+        <div class="color-opt" data-color="#c084fc" style="background:#c084fc"></div>
+        <div class="color-opt" data-color="#ff6b6b" style="background:#ff6b6b"></div>
+      </div>
+      <button class="btn green" style="margin-top:6px;width:100%" onclick="addClass()">+ Add Class</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ KANBAN ═══════════════ -->
+<div class="panel" id="panel-kanban">
+  <div class="kanban-toolbar">
+    <span class="label" style="margin:0">IT Project Roadmap</span>
+    <button class="btn blue" onclick="loadKanbanSample()">Load Sample Project</button>
+    <button class="btn red" onclick="clearKanban()">Clear Board</button>
+  </div>
+  <div class="kanban-board">
+    <div class="kanban-col" data-col="backlog">
+      <div class="kanban-col-hdr"><span class="kanban-col-title">Backlog</span><span class="kanban-col-count" id="cnt-backlog">0</span></div>
+      <div class="kanban-cards" id="col-backlog"></div>
+    </div>
+    <div class="kanban-col" data-col="todo">
+      <div class="kanban-col-hdr"><span class="kanban-col-title">To Do</span><span class="kanban-col-count" id="cnt-todo">0</span></div>
+      <div class="kanban-cards" id="col-todo"></div>
+    </div>
+    <div class="kanban-col" data-col="inprogress">
+      <div class="kanban-col-hdr"><span class="kanban-col-title">In Progress</span><span class="kanban-col-count" id="cnt-inprogress">0</span></div>
+      <div class="kanban-cards" id="col-inprogress"></div>
+    </div>
+    <div class="kanban-col" data-col="done">
+      <div class="kanban-col-hdr"><span class="kanban-col-title">Done</span><span class="kanban-col-count" id="cnt-done">0</span></div>
+      <div class="kanban-cards" id="col-done"></div>
+    </div>
+  </div>
+  <div class="add-card-form">
+    <span class="label">Add New Task</span>
+    <input type="text" id="kc-title" placeholder="Task title...">
+    <textarea id="kc-desc" placeholder="Description..." style="min-height:60px"></textarea>
+    <div class="add-card-row">
+      <div>
+        <div class="field-label">Column</div>
+        <select id="kc-col">
+          <option value="backlog">Backlog</option>
+          <option value="todo" selected>To Do</option>
+          <option value="inprogress">In Progress</option>
+          <option value="done">Done</option>
+        </select>
+      </div>
+      <div>
+        <div class="field-label">Tag</div>
+        <select id="kc-tag">
+          <option value="frontend">Frontend</option>
+          <option value="backend">Backend</option>
+          <option value="design">Design</option>
+          <option value="research">Research</option>
+          <option value="bug">Bug Fix</option>
+          <option value="devops">DevOps</option>
+        </select>
+      </div>
+      <div>
+        <div class="field-label">Due Date</div>
+        <input type="text" id="kc-due" placeholder="e.g. Mar 15">
+      </div>
+    </div>
+    <button class="btn green" onclick="addCard()" style="width:fit-content">+ Add Task</button>
+  </div>
+</div>
+
+<!-- ═══════════════ RESUME ═══════════════ -->
+<div class="panel" id="panel-resume">
+  <div class="resume-actions">
+    <button class="btn green" onclick="printResume()">⬇ Export PDF</button>
+    <button class="btn blue" onclick="loadResumeSample()">Load Sample</button>
+  </div>
+  <div class="resume-layout">
+    <div class="resume-form">
+
+      <div class="form-section">
+        <div class="form-section-title">Personal Info</div>
+        <div class="form-row">
+          <div class="form-field"><span class="field-label">Full Name</span><input type="text" id="r-name" placeholder="Juan dela Cruz" oninput="renderResume()"></div>
+          <div class="form-field"><span class="field-label">Course / Program</span><input type="text" id="r-course" placeholder="BS Information Technology" oninput="renderResume()"></div>
+        </div>
+        <div class="form-row three">
+          <div class="form-field"><span class="field-label">Email</span><input type="text" id="r-email" placeholder="juan@email.com" oninput="renderResume()"></div>
+          <div class="form-field"><span class="field-label">Phone</span><input type="text" id="r-phone" placeholder="+63 9XX XXX XXXX" oninput="renderResume()"></div>
+          <div class="form-field"><span class="field-label">Location</span><input type="text" id="r-loc" placeholder="Cebu City, PH" oninput="renderResume()"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-field"><span class="field-label">GitHub</span><input type="text" id="r-github" placeholder="github.com/username" oninput="renderResume()"></div>
+          <div class="form-field"><span class="field-label">LinkedIn / Portfolio</span><input type="text" id="r-linkedin" placeholder="linkedin.com/in/username" oninput="renderResume()"></div>
+        </div>
+        <div class="form-field"><span class="field-label">Objective / Summary</span><textarea id="r-obj" rows="3" placeholder="Motivated IT student seeking internship opportunities in web development and networking..." oninput="renderResume()"></textarea></div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">Education</div>
+        <div id="edu-list"></div>
+        <button class="btn" onclick="addEdu()">+ Add Education</button>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">Experience / Projects</div>
+        <div id="exp-list"></div>
+        <button class="btn" onclick="addExp()">+ Add Experience / Project</button>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">Technical Skills</div>
+        <div id="skill-list"></div>
+        <div class="form-row">
+          <input type="text" id="skill-cat" placeholder="Category (e.g. Languages)">
+          <input type="text" id="skill-vals" placeholder="Skills (e.g. Python, Java, C++)">
+        </div>
+        <button class="btn" onclick="addSkill()" style="margin-top:6px">+ Add Skill Category</button>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">Certifications & Awards</div>
+        <div class="form-field"><textarea id="r-certs" rows="4" placeholder="• Cisco CCNA (2024)&#10;• AWS Cloud Practitioner (2023)&#10;• Dean's Lister AY 2023-2024" oninput="renderResume()"></textarea></div>
+      </div>
+    </div>
+
+    <div>
+      <span class="label">Live Preview</span>
+      <div class="resume-preview" id="resume-preview">
+        <div class="rv-name" id="pv-name">Your Name</div>
+        <div class="rv-contact" id="pv-contact"></div>
+        <div class="rv-section" id="pv-obj-sec" style="display:none">
+          <div class="rv-section-title">Objective</div>
+          <div class="rv-objective" id="pv-obj"></div>
+        </div>
+        <div class="rv-section" id="pv-edu-sec">
+          <div class="rv-section-title">Education</div>
+          <div id="pv-edu"></div>
+        </div>
+        <div class="rv-section" id="pv-exp-sec">
+          <div class="rv-section-title">Experience & Projects</div>
+          <div id="pv-exp"></div>
+        </div>
+        <div class="rv-section" id="pv-skills-sec">
+          <div class="rv-section-title">Technical Skills</div>
+          <div id="pv-skills"></div>
+        </div>
+        <div class="rv-section" id="pv-certs-sec" style="display:none">
+          <div class="rv-section-title">Certifications & Awards</div>
+          <div id="pv-certs" style="font-size:10px;line-height:1.9;white-space:pre-wrap"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ LAB REPORT ═══════════════ -->
+<div class="panel" id="panel-lab">
+  <div class="lab-actions">
+    <button class="btn green" onclick="printLab()">⬇ Export PDF</button>
+    <button class="btn blue" onclick="loadLabSample()">Load Sample</button>
+    <button class="btn red" onclick="clearLab()">Clear</button>
+  </div>
+  <div class="lab-layout">
+    <div class="lab-form">
+
+      <div class="lab-section">
+        <div class="lab-section-title">Header Information</div>
+        <div class="form-field"><span class="field-label">Experiment Title</span><input type="text" id="lb-title" placeholder="e.g. Network Packet Analysis using Wireshark" oninput="renderLab()"></div>
+        <div class="form-row">
+          <div class="form-field"><span class="field-label">Subject / Course</span><input type="text" id="lb-subject" placeholder="Network Fundamentals" oninput="renderLab()"></div>
+          <div class="form-field"><span class="field-label">Course Code</span><input type="text" id="lb-code" placeholder="IT 301" oninput="renderLab()"></div>
+        </div>
+        <div class="form-row three">
+          <div class="form-field"><span class="field-label">Student Name</span><input type="text" id="lb-student" placeholder="Juan dela Cruz" oninput="renderLab()"></div>
+          <div class="form-field"><span class="field-label">Student No.</span><input type="text" id="lb-studno" placeholder="2024-00123" oninput="renderLab()"></div>
+          <div class="form-field"><span class="field-label">Section</span><input type="text" id="lb-section" placeholder="BSIT-3A" oninput="renderLab()"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-field"><span class="field-label">Instructor</span><input type="text" id="lb-instructor" placeholder="Prof. Maria Santos" oninput="renderLab()"></div>
+          <div class="form-field"><span class="field-label">Date Performed</span><input type="text" id="lb-date" placeholder="March 3, 2026" oninput="renderLab()"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-field"><span class="field-label">Laboratory No.</span><input type="text" id="lb-labno" placeholder="Lab Exercise 5" oninput="renderLab()"></div>
+          <div class="form-field"><span class="field-label">Date Submitted</span><input type="text" id="lb-submitted" placeholder="March 10, 2026" oninput="renderLab()"></div>
+        </div>
+      </div>
+
+      <div class="lab-section">
+        <div class="lab-section-title">I. Objectives</div>
+        <textarea id="lb-objectives" rows="4" placeholder="1. To understand how network packets are captured and analyzed.&#10;2. To identify different protocols using Wireshark.&#10;3. To analyze TCP/IP communication at each layer." oninput="renderLab()"></textarea>
+      </div>
+
+      <div class="lab-section">
+        <div class="lab-section-title">II. Materials / Equipment</div>
+        <textarea id="lb-materials" rows="4" placeholder="• Laptop / Desktop Computer&#10;• Wireshark v4.0 (Software)&#10;• Network Interface Card&#10;• LAN connection" oninput="renderLab()"></textarea>
+      </div>
+
+      <div class="lab-section">
+        <div class="lab-section-title">III. Procedure</div>
+        <textarea id="lb-procedure" rows="6" placeholder="1. Open Wireshark and select the active network interface.&#10;2. Start packet capture by clicking the blue shark fin icon.&#10;3. Open a browser and navigate to any website.&#10;4. Stop the capture after 30 seconds.&#10;5. Filter packets using display filter: tcp" oninput="renderLab()"></textarea>
+      </div>
+
+      <div class="lab-section">
+        <div class="lab-section-title">IV. Data / Results (CSV format: col1,col2,col3)</div>
+        <div class="field-label" style="margin-bottom:6px">Table Title</div>
+        <input type="text" id="lb-table-title" placeholder="Table 1. Captured Packets Summary" oninput="renderLab()" style="margin-bottom:8px">
+        <div class="field-label" style="margin-bottom:6px">Table Data (first row = headers)</div>
+        <textarea class="table-data-area" id="lb-tabledata" rows="6" placeholder="No.,Protocol,Source IP,Dest IP,Length&#10;1,TCP,192.168.1.1,8.8.8.8,60&#10;2,DNS,192.168.1.1,8.8.8.8,74&#10;3,HTTP,192.168.1.1,142.250.1.1,512" oninput="renderLab()"></textarea>
+      </div>
+
+      <div class="lab-section">
+        <div class="lab-section-title">V. Analysis / Discussion</div>
+        <textarea id="lb-analysis" rows="6" placeholder="Based on the captured packets, the TCP protocol accounted for the majority of traffic. The three-way handshake (SYN, SYN-ACK, ACK) was observed when establishing connections. DNS queries were used to resolve domain names before HTTP requests were made..." oninput="renderLab()"></textarea>
+      </div>
+
+      <div class="lab-section">
+        <div class="lab-section-title">VI. Conclusion</div>
+        <textarea id="lb-conclusion" rows="4" placeholder="The experiment successfully demonstrated how Wireshark captures and analyzes network traffic. Through packet inspection, we were able to observe the OSI model layers in action and understand how protocols interact during data transmission." oninput="renderLab()"></textarea>
+      </div>
+
+      <div class="lab-section">
+        <div class="lab-section-title">VII. References</div>
+        <textarea id="lb-refs" rows="3" placeholder="Wireshark Foundation. (2024). Wireshark User's Guide. https://www.wireshark.org/docs/&#10;Tanenbaum, A. (2021). Computer Networks (6th ed.). Pearson." oninput="renderLab()"></textarea>
+      </div>
+    </div>
+
+    <div>
+      <span class="label">Live Preview</span>
+      <div class="lab-preview" id="lab-preview">
+        <div id="lp-content">
+          <div class="lp-title" id="lp-title">Experiment Title</div>
+          <div class="lp-subtitle" id="lp-subtitle"></div>
+          <div class="lp-info-grid" id="lp-info"></div>
+          <div class="lp-section"><div class="lp-section-title">I. Objectives</div><div class="lp-text" id="lp-obj"></div></div>
+          <div class="lp-section"><div class="lp-section-title">II. Materials / Equipment</div><div class="lp-text" id="lp-mat"></div></div>
+          <div class="lp-section"><div class="lp-section-title">III. Procedure</div><div class="lp-text" id="lp-proc"></div></div>
+          <div class="lp-section" id="lp-table-sec"><div class="lp-section-title">IV. Data / Results</div><div style="font-size:10px;font-weight:700;margin-bottom:6px;font-family:'Space Mono',monospace" id="lp-table-title"></div><div id="lp-table"></div></div>
+          <div class="lp-section"><div class="lp-section-title">V. Analysis / Discussion</div><div class="lp-text" id="lp-analysis"></div></div>
+          <div class="lp-section"><div class="lp-section-title">VI. Conclusion</div><div class="lp-text" id="lp-conc"></div></div>
+          <div class="lp-section"><div class="lp-section-title">VII. References</div><div class="lp-text" id="lp-refs"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- #app -->
+
+<script>
+// ── Cursor + Fog ─────────────────────────────
+const cur=document.getElementById('cur'),ring=document.getElementById('cur-ring');
+let cx=0,cy=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{cx=e.clientX;cy=e.clientY;cur.style.left=cx+'px';cur.style.top=cy+'px'});
+(function ra(){rx+=(cx-rx)*.11;ry+=(cy-ry)*.11;ring.style.left=rx+'px';ring.style.top=ry+'px';requestAnimationFrame(ra)})();
+const ov=()=>{cur.classList.add('h');ring.classList.add('h')};
+const ou=()=>{cur.classList.remove('h');ring.classList.remove('h')};
+const rc=()=>document.querySelectorAll('button,select,input,textarea,.color-opt,.kanban-card').forEach(el=>{el.addEventListener('mouseenter',ov);el.addEventListener('mouseleave',ou)});
+rc();new MutationObserver(rc).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('click',e=>{const d=document.createElement('div');d.className='rip';d.style.cssText=`width:70px;height:70px;left:${e.clientX}px;top:${e.clientY}px`;document.body.appendChild(d);setTimeout(()=>d.remove(),600)});
+
+const fogC=document.getElementById('fog'),fogCtx=fogC.getContext('2d');
+let W,H,mx=.5,my=.5,tmx=.5,tmy=.5,fr=0;
+const rsz=()=>{W=fogC.width=window.innerWidth;H=fogC.height=window.innerHeight};rsz();window.addEventListener('resize',rsz);
+document.addEventListener('mousemove',e=>{tmx=e.clientX/W;tmy=e.clientY/H});
+const fogB=Array.from({length:6},(_,i)=>({phase:(i/6)*Math.PI*2,cx:.15+(i/5)*.7,cy:.1+(i/5)*.8,orx:.2+(i%3)*.05,ory:.15+(i%2)*.1,size:.28+(i%3)*.08,alpha:.04+(i%3)*.01}));
+const fogP=Array.from({length:40},()=>({x:Math.random()*1920,y:Math.random()*1080,vx:(Math.random()-.5)*.14,vy:(Math.random()-.5)*.11,r:Math.random()*1.3+.3,a:Math.random()*.14+.03}));
+(function fogDraw(){requestAnimationFrame(fogDraw);if(++fr%2!==0)return;mx+=(tmx-mx)*.04;my+=(tmy-my)*.04;fogCtx.clearRect(0,0,W,H);
+  for(const b of fogB){const bx=(b.cx+Math.sin(fr*.0013+b.phase)*b.orx)*W,by=(b.cy+Math.cos(fr*.001+b.phase)*b.ory)*H,br=W*b.size,g=fogCtx.createRadialGradient(bx,by,0,bx,by,br);g.addColorStop(0,`rgba(210,210,200,${b.alpha})`);g.addColorStop(.5,`rgba(200,200,190,${b.alpha*.28})`);g.addColorStop(1,'rgba(0,0,0,0)');fogCtx.fillStyle=g;fogCtx.fillRect(0,0,W,H)}
+  for(const p of fogP){p.x+=p.vx;p.y+=p.vy;if(p.x<0)p.x=W;if(p.x>W)p.x=0;if(p.y<0)p.y=H;if(p.y>H)p.y=0;const dx=mx*W-p.x,dy=my*H-p.y,d=Math.sqrt(dx*dx+dy*dy);if(d<160){p.vx+=dx/d*.007;p.vy+=dy/d*.007}p.vx*=.99;p.vy*=.99;fogCtx.beginPath();fogCtx.arc(p.x,p.y,p.r,0,Math.PI*2);fogCtx.fillStyle=`rgba(220,220,210,${p.a})`;fogCtx.fill()}
+  const gx=mx*W,gy=my*H,g1=fogCtx.createRadialGradient(gx,gy,0,gx,gy,W*.24);g1.addColorStop(0,'rgba(230,230,220,0.07)');g1.addColorStop(1,'rgba(0,0,0,0)');fogCtx.fillStyle=g1;fogCtx.fillRect(0,0,W,H);
+  const v=fogCtx.createRadialGradient(W/2,H/2,H*.15,W/2,H/2,H*.85);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,0.75)');fogCtx.fillStyle=v;fogCtx.fillRect(0,0,W,H)
+})();
+
+// ── Nav ─────────────────────────────────────
+document.querySelectorAll('.nav-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-'+btn.dataset.panel).classList.add('active');
+  });
+});
+
+// ════════════════════════════════════════════
+// CLASS SCHEDULE
+// ════════════════════════════════════════════
+const TIMES=['7:00 AM','7:30 AM','8:00 AM','8:30 AM','9:00 AM','9:30 AM','10:00 AM','10:30 AM','11:00 AM','11:30 AM','12:00 PM','12:30 PM','1:00 PM','1:30 PM','2:00 PM','2:30 PM','3:00 PM','3:30 PM','4:00 PM','4:30 PM','5:00 PM','5:30 PM','6:00 PM'];
+const DAYS=5;
+let classes=[];
+let selectedColor='#6bceff';
+
+// Build time selector
+const scTime=document.getElementById('sc-time');
+TIMES.forEach(t=>{const o=document.createElement('option');o.value=t;o.textContent=t;scTime.appendChild(o)});
+
+// Build grid
+function buildGrid(){
+  const grid=document.getElementById('sched-grid');
+  // Clear all rows beyond header
+  while(grid.children.length>6)grid.removeChild(grid.lastChild);
+  TIMES.forEach((t,ti)=>{
+    const timeCell=document.createElement('div');timeCell.className='sched-time';timeCell.textContent=t;grid.appendChild(timeCell);
+    for(let d=0;d<DAYS;d++){
+      const cell=document.createElement('div');cell.className='sched-cell';cell.dataset.time=ti;cell.dataset.day=d;
+      // Find class for this slot
+      const cls=classes.find(c=>c.day===d&&c.timeIdx===ti);
+      if(cls){
+        const block=document.createElement('div');
+        block.className='sched-block';
+        block.style.cssText=`background:${cls.color}22;border:1px solid ${cls.color}66;color:${cls.color}`;
+        block.innerHTML=`<div class="sb-name">${cls.name}</div><div class="sb-room">${cls.room}</div><button class="sb-del" onclick="removeClass(${cls.id})">×</button>`;
+        cell.appendChild(block);
+      }
+      grid.appendChild(cell);
+    }
+  });
+}
+
+function addClass(){
+  const name=document.getElementById('sc-name').value.trim();
+  const room=document.getElementById('sc-room').value.trim();
+  const timeVal=document.getElementById('sc-time').value;
+  const day=parseInt(document.getElementById('sc-day').value);
+  if(!name)return;
+  const timeIdx=TIMES.indexOf(timeVal);
+  if(classes.find(c=>c.day===day&&c.timeIdx===timeIdx))return alert('That slot is already taken!');
+  classes.push({id:Date.now(),name,room:room||'TBA',timeIdx,day,color:selectedColor});
+  buildGrid();
+  document.getElementById('sc-name').value='';document.getElementById('sc-room').value='';
+}
+
+function removeClass(id){classes=classes.filter(c=>c.id!==id);buildGrid()}
+function clearSchedule(){classes=[];buildGrid()}
+
+function loadSample(){
+  classes=[
+    {id:1,name:'Network Fundamentals',room:'Lab 301',timeIdx:2,day:0,color:'#6bceff'},
+    {id:2,name:'Network Fundamentals',room:'Lab 301',timeIdx:2,day:2,color:'#6bceff'},
+    {id:3,name:'Programming 2',room:'Room 201',timeIdx:4,day:0,color:'#3ddc84'},
+    {id:4,name:'Programming 2',room:'Room 201',timeIdx:4,day:3,color:'#3ddc84'},
+    {id:5,name:'Database Systems',room:'Room 105',timeIdx:8,day:1,color:'#ffd93d'},
+    {id:6,name:'Database Systems',room:'Room 105',timeIdx:8,day:4,color:'#ffd93d'},
+    {id:7,name:'OS Concepts',room:'Room 202',timeIdx:12,day:1,color:'#c084fc'},
+    {id:8,name:'OS Concepts',room:'Room 202',timeIdx:12,day:3,color:'#c084fc'},
+    {id:9,name:'PE / NSTP',room:'Gym',timeIdx:16,day:2,color:'#fb923c'},
+    {id:10,name:'Elective 1',room:'Lab 302',timeIdx:10,day:4,color:'#ff6b6b'},
+  ];
+  buildGrid();
+}
+
+document.querySelectorAll('.color-opt').forEach(opt=>{
+  opt.addEventListener('click',()=>{
+    document.querySelectorAll('.color-opt').forEach(o=>o.classList.remove('selected'));
+    opt.classList.add('selected');selectedColor=opt.dataset.color;
+  });
+});
+
+buildGrid();
+
+// ════════════════════════════════════════════
+// KANBAN
+// ════════════════════════════════════════════
+let cards=[];let cardId=1;
+const COLS=['backlog','todo','inprogress','done'];
+const COL_LABELS={backlog:'Backlog',todo:'To Do',inprogress:'In Progress',done:'Done'};
+
+function addCard(){
+  const title=document.getElementById('kc-title').value.trim();
+  if(!title)return;
+  cards.push({id:cardId++,title,desc:document.getElementById('kc-desc').value.trim(),col:document.getElementById('kc-col').value,tag:document.getElementById('kc-tag').value,due:document.getElementById('kc-due').value.trim()});
+  document.getElementById('kc-title').value='';document.getElementById('kc-desc').value='';document.getElementById('kc-due').value='';
+  renderKanban();
+}
+
+function moveCard(id,dir){
+  const card=cards.find(c=>c.id===id);if(!card)return;
+  const idx=COLS.indexOf(card.col);
+  const newIdx=idx+dir;
+  if(newIdx<0||newIdx>=COLS.length)return;
+  card.col=COLS[newIdx];
+  renderKanban();
+}
+
+function deleteCard(id){cards=cards.filter(c=>c.id!==id);renderKanban()}
+
+const TAG_LABELS={frontend:'Frontend',backend:'Backend',design:'Design',research:'Research',bug:'Bug Fix',devops:'DevOps'};
+
+function renderKanban(){
+  COLS.forEach(col=>{
+    const colCards=cards.filter(c=>c.col===col);
+    document.getElementById('cnt-'+col).textContent=colCards.length;
+    const container=document.getElementById('col-'+col);
+    container.innerHTML=colCards.map(c=>`
+      <div class="kanban-card">
+        <div class="kc-title">${c.title}</div>
+        ${c.desc?`<div class="kc-desc">${c.desc}</div>`:''}
+        <div class="kc-meta">
+          <span class="kc-tag ${c.tag}">${TAG_LABELS[c.tag]||c.tag}</span>
+          ${c.due?`<span class="kc-due">Due: ${c.due}</span>`:''}
+        </div>
+        <div class="kc-actions">
+          <button class="kc-move" onclick="moveCard(${c.id},-1)">← Back</button>
+          <button class="kc-move" onclick="moveCard(${c.id},1)">Forward →</button>
+          <button class="kc-del" onclick="deleteCard(${c.id})">Delete</button>
+        </div>
+      </div>
+    `).join('');
+  });
+}
+
+function clearKanban(){cards=[];renderKanban()}
+
+function loadKanbanSample(){
+  cards=[
+    {id:cardId++,title:'Setup Git Repository',desc:'Initialize repo, add .gitignore and README',col:'done',tag:'devops',due:'Feb 20'},
+    {id:cardId++,title:'Design wireframes',desc:'Create low-fidelity wireframes for all pages using Figma',col:'done',tag:'design',due:'Feb 22'},
+    {id:cardId++,title:'Build database schema',desc:'ERD + SQL scripts for MySQL database',col:'done',tag:'backend',due:'Feb 25'},
+    {id:cardId++,title:'Create REST API endpoints',desc:'User auth, CRUD for main entities using Node.js + Express',col:'inprogress',tag:'backend',due:'Mar 5'},
+    {id:cardId++,title:'Implement login/register UI',desc:'Forms with validation, JWT token storage',col:'inprogress',tag:'frontend',due:'Mar 7'},
+    {id:cardId++,title:'Dashboard page',desc:'Main dashboard with stats cards and charts',col:'todo',tag:'frontend',due:'Mar 12'},
+    {id:cardId++,title:'Fix CORS issue',desc:'API calls failing from frontend dev server',col:'todo',tag:'bug',due:'Mar 6'},
+    {id:cardId++,title:'Write unit tests',desc:'Cover all API endpoints with Jest',col:'backlog',tag:'backend',due:'Mar 20'},
+    {id:cardId++,title:'Deploy to Vercel + Railway',desc:'Setup CI/CD pipeline, environment variables',col:'backlog',tag:'devops',due:'Mar 25'},
+    {id:cardId++,title:'Final documentation',desc:'README, API docs, user manual',col:'backlog',tag:'research',due:'Mar 28'},
+  ];
+  renderKanban();
+}
+
+loadKanbanSample();
+
+// ════════════════════════════════════════════
+// RESUME BUILDER
+// ════════════════════════════════════════════
+let eduItems=[],expItems=[],skillItems=[];
+let eduId=1,expId=1,skillId=1;
+
+function addEdu(){
+  const id=eduId++;
+  const div=document.createElement('div');div.className='edu-item';div.id='edu-'+id;
+  div.innerHTML=`
+    <button class="item-del" onclick="removeItem('edu',${id})">×</button>
+    <div class="form-row"><div class="form-field"><span class="field-label">School / University</span><input type="text" placeholder="University of Cebu" oninput="renderResume()"></div><div class="form-field"><span class="field-label">Degree / Program</span><input type="text" placeholder="BS Information Technology" oninput="renderResume()"></div></div>
+    <div class="form-row"><div class="form-field"><span class="field-label">Year</span><input type="text" placeholder="2022 – Present" oninput="renderResume()"></div><div class="form-field"><span class="field-label">GWA / Honors</span><input type="text" placeholder="1.5 GWA / Dean's Lister" oninput="renderResume()"></div></div>
+  `;
+  document.getElementById('edu-list').appendChild(div);
+  eduItems.push({id});
+}
+
+function addExp(){
+  const id=expId++;
+  const div=document.createElement('div');div.className='exp-item';div.id='exp-'+id;
+  div.innerHTML=`
+    <button class="item-del" onclick="removeItem('exp',${id})">×</button>
+    <div class="form-row"><div class="form-field"><span class="field-label">Title / Role</span><input type="text" placeholder="Web Development Intern / Personal Project" oninput="renderResume()"></div><div class="form-field"><span class="field-label">Company / Context</span><input type="text" placeholder="Tech Company / Self-initiated" oninput="renderResume()"></div></div>
+    <div class="form-row"><div class="form-field"><span class="field-label">Period</span><input type="text" placeholder="June 2024 – Aug 2024" oninput="renderResume()"></div><div class="form-field"><span class="field-label">Tech Stack</span><input type="text" placeholder="React, Node.js, MySQL" oninput="renderResume()"></div></div>
+    <div class="form-field"><span class="field-label">Description / Accomplishments</span><textarea rows="3" placeholder="• Built a responsive web app for tracking student attendance&#10;• Reduced load time by 40% through code optimization" oninput="renderResume()"></textarea></div>
+  `;
+  document.getElementById('exp-list').appendChild(div);
+  expItems.push({id});
+}
+
+function addSkill(){
+  const cat=document.getElementById('skill-cat').value.trim();
+  const vals=document.getElementById('skill-vals').value.trim();
+  if(!cat||!vals)return;
+  const id=skillId++;
+  const div=document.createElement('div');div.className='skill-item';div.id='skill-'+id;
+  div.innerHTML=`<button class="item-del" onclick="removeItem('skill',${id})">×</button><span style="font-size:10px;color:var(--dim)">${cat}:</span> <span style="font-size:11px">${vals}</span>`;
+  div.dataset.cat=cat;div.dataset.vals=vals;
+  document.getElementById('skill-list').appendChild(div);
+  skillItems.push({id,cat,vals});
+  document.getElementById('skill-cat').value='';document.getElementById('skill-vals').value='';
+  renderResume();
+}
+
+function removeItem(type,id){
+  document.getElementById(type+'-'+id).remove();
+  if(type==='edu')eduItems=eduItems.filter(e=>e.id!==id);
+  if(type==='exp')expItems=expItems.filter(e=>e.id!==id);
+  if(type==='skill')skillItems=skillItems.filter(s=>s.id!==id);
+  renderResume();
+}
+
+function getInputsFrom(containerId){
+  const el=document.getElementById(containerId);
+  return Array.from(el.querySelectorAll('.edu-item,.exp-item')).map(item=>{
+    const inputs=item.querySelectorAll('input,textarea');
+    return Array.from(inputs).map(i=>i.value.trim());
+  });
+}
+
+function renderResume(){
+  const name=document.getElementById('r-name').value.trim()||'Your Name';
+  document.getElementById('pv-name').textContent=name;
+  const parts=[document.getElementById('r-email').value.trim(),document.getElementById('r-phone').value.trim(),document.getElementById('r-loc').value.trim(),document.getElementById('r-github').value.trim(),document.getElementById('r-linkedin').value.trim()].filter(Boolean);
+  document.getElementById('pv-contact').textContent=parts.join(' · ');
+  const obj=document.getElementById('r-obj').value.trim();
+  const objSec=document.getElementById('pv-obj-sec');
+  if(obj){objSec.style.display='';document.getElementById('pv-obj').textContent=obj;}else{objSec.style.display='none'}
+
+  // Education
+  const eduData=getInputsFrom('edu-list');
+  document.getElementById('pv-edu').innerHTML=eduData.map(e=>`
+    <div class="rv-item"><div class="rv-item-hdr"><span class="rv-item-title">${e[0]||''}</span><span class="rv-item-date">${e[2]||''}</span></div><div class="rv-item-sub">${e[1]||''}${e[3]?' · '+e[3]:''}</div></div>
+  `).join('');
+
+  // Experience
+  const expData=getInputsFrom('exp-list');
+  document.getElementById('pv-exp').innerHTML=expData.map(e=>`
+    <div class="rv-item"><div class="rv-item-hdr"><span class="rv-item-title">${e[0]||''}</span><span class="rv-item-date">${e[2]||''}</span></div><div class="rv-item-sub">${e[1]||''}${e[3]?' · '+e[3]:''}</div><div class="rv-item-desc" style="white-space:pre-wrap">${e[4]||''}</div></div>
+  `).join('');
+
+  // Skills
+  const skillEls=document.querySelectorAll('.skill-item');
+  document.getElementById('pv-skills').innerHTML='<div class="rv-skills">'+Array.from(skillEls).map(el=>`<span class="rv-skill">${el.dataset.cat}: ${el.dataset.vals}</span>`).join('')+'</div>';
+
+  // Certs
+  const certs=document.getElementById('r-certs').value.trim();
+  const certSec=document.getElementById('pv-certs-sec');
+  if(certs){certSec.style.display='';document.getElementById('pv-certs').textContent=certs;}else certSec.style.display='none';
+}
+
+function printResume(){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('panel-resume').classList.add('active');
+  setTimeout(()=>window.print(),100);
+}
+
+function loadResumeSample(){
+  document.getElementById('r-name').value='Juan dela Cruz';
+  document.getElementById('r-course').value='BS Information Technology';
+  document.getElementById('r-email').value='juan@email.com';
+  document.getElementById('r-phone').value='+63 912 345 6789';
+  document.getElementById('r-loc').value='Cebu City, Philippines';
+  document.getElementById('r-github').value='github.com/juandelacruz';
+  document.getElementById('r-linkedin').value='linkedin.com/in/juandelacruz';
+  document.getElementById('r-obj').value='Motivated 3rd-year BSIT student with strong background in web development and networking seeking an internship to apply technical skills in a professional environment.';
+  document.getElementById('edu-list').innerHTML='';eduItems=[];
+  addEdu();
+  setTimeout(()=>{
+    const eduInputs=document.querySelectorAll('.edu-item input');
+    if(eduInputs[0])eduInputs[0].value='University of Cebu';
+    if(eduInputs[1])eduInputs[1].value='BS Information Technology';
+    if(eduInputs[2])eduInputs[2].value='2022 – Present';
+    if(eduInputs[3])eduInputs[3].value='1.5 GWA · Dean\'s Lister';
+    document.getElementById('exp-list').innerHTML='';expItems=[];
+    addExp();
+    setTimeout(()=>{
+      const eInputs=document.querySelectorAll('.exp-item input, .exp-item textarea');
+      if(eInputs[0])eInputs[0].value='Web Development Intern';
+      if(eInputs[1])eInputs[1].value='TechStart Philippines';
+      if(eInputs[2])eInputs[2].value='June 2024 – Aug 2024';
+      if(eInputs[3])eInputs[3].value='React, Node.js, MySQL';
+      if(eInputs[4])eInputs[4].value='• Built an attendance tracking system used by 200+ students\n• Optimized API response time by 35% through query optimization\n• Collaborated with 4-person team using Git and Agile methodology';
+      document.getElementById('skill-list').innerHTML='';skillItems=[];
+      document.getElementById('skill-cat').value='Languages';document.getElementById('skill-vals').value='Python, JavaScript, Java, PHP, SQL';addSkill();
+      document.getElementById('skill-cat').value='Frameworks';document.getElementById('skill-vals').value='React, Node.js, Laravel, Bootstrap';addSkill();
+      document.getElementById('skill-cat').value='Tools';document.getElementById('skill-vals').value='Git, VS Code, MySQL, Linux, Wireshark';addSkill();
+      document.getElementById('r-certs').value='• Cisco Networking Academy – Introduction to Networks (2024)\n• AWS Academy Cloud Foundations (2023)\n• Dean\'s Lister AY 2022-2023, 2023-2024\n• 1st Place – IT Quiz Bowl, UC Tech Fest 2024';
+      renderResume();
+    },100);
+  },100);
+}
+
+renderResume();
+
+// ════════════════════════════════════════════
+// LAB REPORT
+// ════════════════════════════════════════════
+function renderLab(){
+  const title=document.getElementById('lb-title').value.trim()||'Experiment Title';
+  const subject=document.getElementById('lb-subject').value.trim();
+  const code=document.getElementById('lb-code').value.trim();
+  document.getElementById('lp-title').textContent=title;
+  document.getElementById('lp-subtitle').textContent=[code,subject].filter(Boolean).join(' · ');
+
+  const infoFields=[
+    {l:'Student:',v:document.getElementById('lb-student').value.trim()},
+    {l:'Student No.:',v:document.getElementById('lb-studno').value.trim()},
+    {l:'Section:',v:document.getElementById('lb-section').value.trim()},
+    {l:'Instructor:',v:document.getElementById('lb-instructor').value.trim()},
+    {l:'Lab No.:',v:document.getElementById('lb-labno').value.trim()},
+    {l:'Date Performed:',v:document.getElementById('lb-date').value.trim()},
+    {l:'Date Submitted:',v:document.getElementById('lb-submitted').value.trim()},
+  ].filter(f=>f.v);
+  document.getElementById('lp-info').innerHTML=infoFields.map(f=>`<div class="lp-info-row"><span class="lp-info-label">${f.l}</span><span>${f.v}</span></div>`).join('');
+
+  document.getElementById('lp-obj').textContent=document.getElementById('lb-objectives').value;
+  document.getElementById('lp-mat').textContent=document.getElementById('lb-materials').value;
+  document.getElementById('lp-proc').textContent=document.getElementById('lb-procedure').value;
+  document.getElementById('lp-analysis').textContent=document.getElementById('lb-analysis').value;
+  document.getElementById('lp-conc').textContent=document.getElementById('lb-conclusion').value;
+  document.getElementById('lp-refs').textContent=document.getElementById('lb-refs').value;
+
+  // Table
+  const tableTitle=document.getElementById('lb-table-title').value.trim();
+  const rawData=document.getElementById('lb-tabledata').value.trim();
+  document.getElementById('lp-table-title').textContent=tableTitle;
+  if(rawData){
+    const rows=rawData.split('\n').map(r=>r.split(',').map(c=>c.trim()));
+    const headers=rows[0];const body=rows.slice(1);
+    document.getElementById('lp-table').innerHTML=`<table class="lp-table"><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${body.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }else{document.getElementById('lp-table').innerHTML=''}
+}
+
+function printLab(){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('panel-lab').classList.add('active');
+  setTimeout(()=>window.print(),100);
+}
+
+function clearLab(){
+  ['lb-title','lb-subject','lb-code','lb-student','lb-studno','lb-section','lb-instructor','lb-date','lb-labno','lb-submitted','lb-objectives','lb-materials','lb-procedure','lb-analysis','lb-conclusion','lb-refs','lb-table-title','lb-tabledata'].forEach(id=>{document.getElementById(id).value=''});
+  renderLab();
+}
+
+function loadLabSample(){
+  document.getElementById('lb-title').value='Network Packet Analysis using Wireshark';
+  document.getElementById('lb-subject').value='Network Fundamentals';
+  document.getElementById('lb-code').value='IT 301';
+  document.getElementById('lb-student').value='Juan dela Cruz';
+  document.getElementById('lb-studno').value='2024-00123';
+  document.getElementById('lb-section').value='BSIT-3A';
+  document.getElementById('lb-instructor').value='Prof. Maria Santos';
+  document.getElementById('lb-date').value='March 3, 2026';
+  document.getElementById('lb-labno').value='Lab Exercise 5';
+  document.getElementById('lb-submitted').value='March 10, 2026';
+  document.getElementById('lb-objectives').value='1. To understand how network packets are captured and analyzed using Wireshark.\n2. To identify different network protocols in real traffic.\n3. To observe the TCP/IP three-way handshake process.\n4. To analyze packet structure at different OSI layers.';
+  document.getElementById('lb-materials').value='• Laptop / Desktop Computer with Windows 10 or Linux\n• Wireshark v4.2 (Network Protocol Analyzer)\n• Active LAN / Wi-Fi network connection\n• Web browser (Google Chrome)\n• Command Prompt / Terminal';
+  document.getElementById('lb-procedure').value='1. Open Wireshark and select the active network interface (Wi-Fi or Ethernet).\n2. Click the blue shark fin icon to start packet capture.\n3. Open a web browser and navigate to http://example.com.\n4. Wait 30 seconds then stop the capture (red square button).\n5. Apply display filter: tcp to isolate TCP packets.\n6. Locate a packet with SYN flag — this is the start of the handshake.\n7. Expand the layers in the packet details pane and record findings.\n8. Export the capture as a .pcapng file for submission.';
+  document.getElementById('lb-analysis').value='The packet capture revealed that TCP accounted for approximately 68% of total traffic, followed by DNS (15%) and HTTP (12%). The three-way handshake was clearly observable: the client sent a SYN packet, the server responded with SYN-ACK, and the client confirmed with ACK before data transfer began.\n\nDNS queries were initiated before each HTTP request, confirming that domain name resolution precedes connection establishment. ARP packets were also observed, indicating that the host was resolving MAC addresses for local routing.';
+  document.getElementById('lb-conclusion').value='The experiment successfully demonstrated real-time network traffic analysis using Wireshark. We confirmed that the TCP/IP model is actively at work in every network communication. Understanding packet structure and protocol behavior is fundamental in network administration and cybersecurity fields.';
+  document.getElementById('lb-refs').value='Wireshark Foundation. (2024). Wireshark User\'s Guide. https://www.wireshark.org/docs/wsug_html/\nTanenbaum, A. S., & Wetherall, D. (2021). Computer Networks (6th ed.). Pearson Education.\nForouzan, B. A. (2022). Data Communications and Networking (6th ed.). McGraw-Hill.';
+  document.getElementById('lb-table-title').value='Table 1. Summary of Captured Network Packets';
+  document.getElementById('lb-tabledata').value='No.,Protocol,Source IP,Destination IP,Length (bytes),Info\n1,DNS,192.168.1.5,8.8.8.8,74,Standard query A example.com\n2,DNS,8.8.8.8,192.168.1.5,90,Standard query response\n3,TCP,192.168.1.5,93.184.216.34,66,SYN (handshake start)\n4,TCP,93.184.216.34,192.168.1.5,66,SYN-ACK\n5,TCP,192.168.1.5,93.184.216.34,54,ACK\n6,HTTP,192.168.1.5,93.184.216.34,512,GET / HTTP/1.1\n7,HTTP,93.184.216.34,192.168.1.5,1024,HTTP/1.1 200 OK';
+  renderLab();
+}
+
+loadLabSample();
+renderLab();
+</script>
+</body>
+</html>
